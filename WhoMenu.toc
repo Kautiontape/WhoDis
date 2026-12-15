@@ -1,7 +1,8 @@
 ## Interface: 16001
 ## Title: Who Menu
-## Notes: Adds Who to the right-click menu of a player's portrait or name, in chat and in the roster lists. /whomenu
-## Version: 1.0
+## Notes: Adds Who to the right-click menu of a player's portrait or name, and looks up whoever whispers or invites you. /whomenu
+## Version: 1.1
+## SavedVariables: WhoMenuDB
 ## IconTexture: Interface\AddOns\WhoMenu\icon.tga
 ## Category: |cffffb347Homebrew|r
 
