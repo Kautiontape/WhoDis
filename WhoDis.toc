@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: WHO DIS?!
+## Notes: A /who assistant. Looks up whoever whispers or invites you, shows the answer in a small window, and adds Who to right-click menus. /whodis
+## Author: Kautiontape
+## Version: @project-version@
+## SavedVariables: WhoDisDB
+## IconTexture: Interface\AddOns\WhoDis\icon.tga
+## Category: |cffffb347Homebrew|r
+
+WhoDis.lua

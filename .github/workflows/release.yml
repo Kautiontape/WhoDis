@@ -1,0 +1,27 @@
+# Push a tag (v1.1.1, v1.1.2, ...): the tests run, then the BigWigs packager builds
+# WhoDis-<tag>-forever.zip and a release.json and attaches both to a GitHub release.
+# WowUp finds the addon's Forever build through either one.
+name: Package and release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run the tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lua5.1
+          lua5.1 tests/harness.lua WhoDis.lua
+      - uses: BigWigsMods/packager@v2

@@ -1,17 +1,18 @@
--- Who Menu: a "Who" entry on the right-click menu of a player's portrait or
--- name, in chat and in the roster lists. It runs the same exact-name /who the
--- game sends when you shift-click a name.
+-- WHO DIS?! (a /who assistant)
 --
--- Entries are added with Blizzard's Menu.ModifyMenu, so no menu is replaced.
--- The search is only ever sent from a click or a key press: the game drops a
--- SendWho that an addon starts on its own.
+-- It looks up the sender of a first whisper, a group invite or a request to
+-- join your group, and copies the answer to any /who from chat into a small
+-- window. It also adds a "Who" entry to the right-click menu of a player's
+-- portrait or name, in chat and in the roster lists. Every search is the same
+-- exact-name /who the game sends when you shift-click a name.
 --
--- It also looks up the sender of a first whisper, a group invite or a request
--- to join your group. That search waits for your next key press or click.
--- The answer to any /who is copied from chat into a small window.
+-- Menu entries are added with Blizzard's Menu.ModifyMenu, so no menu is
+-- replaced. A search is only ever sent from a click or a key press: the game
+-- drops a SendWho that an addon starts on its own. So an automatic search
+-- waits for your next key press or click.
 --
--- /whomenu opens the settings. /whomenu test queues a search for your target,
--- /whomenu check shows the search it would send, /whomenu debug logs each
+-- /whodis opens the settings. /whodis test queues a search for your target,
+-- /whodis check shows the search it would send, /whodis debug logs each
 -- step of a search to chat.
 
 local issecretvalue = issecretvalue or function() return false end
@@ -23,7 +24,7 @@ local lastSent = -math.huge   -- GetTime() of the last search, ours or anyone's
 local lastFilter              -- what that search asked for
 
 local function Chat(msg)
-    print("|cff0cd29fWho Menu:|r " .. msg)
+    print("|cff0cd29fWHO DIS?!|r " .. msg)
 end
 
 local function Show(v)
@@ -32,7 +33,7 @@ local function Show(v)
 end
 
 -------------------------------------------------------------------------------
---  Settings, saved in WhoMenuDB. Only a value that was changed is stored.
+--  Settings, saved in WhoDisDB. Only a value that was changed is stored.
 -------------------------------------------------------------------------------
 local DEFAULTS = {
     menu = true,       -- Who on right-click menus
@@ -45,14 +46,14 @@ local DEFAULTS = {
 local MAX_TIMEOUT = 600
 
 local function Opt(key)
-    local value = WhoMenuDB and WhoMenuDB[key]
+    local value = WhoDisDB and WhoDisDB[key]
     if value == nil then return DEFAULTS[key] end
     return value
 end
 
 local function SetOpt(key, value)
-    WhoMenuDB = WhoMenuDB or {}
-    WhoMenuDB[key] = value
+    WhoDisDB = WhoDisDB or {}
+    WhoDisDB[key] = value
 end
 
 -------------------------------------------------------------------------------
@@ -131,7 +132,7 @@ end
 local function PlacePopup()
     if not popup then return end
     popup:ClearAllPoints()
-    local at = WhoMenuDB and WhoMenuDB.point
+    local at = WhoDisDB and WhoDisDB.point
     if at then
         popup:SetPoint(at[1], nil, at[2], at[3], at[4])
     else
@@ -140,7 +141,7 @@ local function PlacePopup()
 end
 
 local function BuildPopup()
-    local f = CreateFrame("Button", "WhoMenuPopup", UIParent, BACKDROP)
+    local f = CreateFrame("Button", "WhoDisPopup", UIParent, BACKDROP)
     if f.SetBackdrop then
         f:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
             edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -157,7 +158,7 @@ local function BuildPopup()
 
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.title:SetPoint("TOPLEFT", 12, -10)
-    f.title:SetText(WHO or "Who")
+    f.title:SetText("WHO DIS?!")
     f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     f.text:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -6)
     f.text:SetWidth(POPUP_WIDTH - 24)
@@ -377,7 +378,7 @@ end
 events.Listen()
 
 -------------------------------------------------------------------------------
---  The settings window, opened by /whomenu
+--  The settings window, opened by /whodis
 -------------------------------------------------------------------------------
 local CHECKS = {
     { "menu", "Who on right-click menus" },
@@ -396,7 +397,7 @@ local function Label(parent, font, text)
 end
 
 local function BuildSettings()
-    local f = CreateFrame("Frame", "WhoMenuSettings", UIParent, BACKDROP)
+    local f = CreateFrame("Frame", "WhoDisSettings", UIParent, BACKDROP)
     if f.SetBackdrop then
         f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
             edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
@@ -413,7 +414,7 @@ local function BuildSettings()
     f:SetScript("OnDragStart", f.StartMoving)
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
     CreateFrame("Button", nil, f, "UIPanelCloseButton"):SetPoint("TOPRIGHT", -4, -4)
-    Label(f, "GameFontNormal", "Who Menu"):SetPoint("TOP", 0, -16)
+    Label(f, "GameFontNormal", "WHO DIS?!  |cff808080(a /who assistant)|r"):SetPoint("TOP", 0, -16)
 
     f.checks = {}
     for i, check in ipairs(CHECKS) do
@@ -482,7 +483,7 @@ local function ToggleSettings()
 end
 
 -------------------------------------------------------------------------------
---  /whomenu debug: log each step of a search, ours or the game's shift-click.
+--  /whodis debug: log each step of a search, ours or the game's shift-click.
 --  Its own events and hooks wait until it's first turned on.
 -------------------------------------------------------------------------------
 local debugFrame
@@ -551,8 +552,8 @@ local function Test()
     Chat(("queued %s. Press a key or click in the world: the Who line should follow."):format(Show(filter)))
 end
 
-SLASH_WHOMENU1 = "/whomenu"
-SlashCmdList.WHOMENU = function(msg)
+SLASH_WHODIS1 = "/whodis"
+SlashCmdList.WHODIS = function(msg)
     msg = (msg or ""):lower():match("^%s*(.-)%s*$")
     if msg == "" then
         ToggleSettings()
@@ -563,8 +564,8 @@ SlashCmdList.WHOMENU = function(msg)
     elseif msg == "test" then
         Test()
     else
-        Chat("right-click a player's portrait or name and choose Who. /whomenu opens the settings.")
-        Chat("/whomenu check: show the search for your target. /whomenu test: queue it as a whisper would.")
-        Chat("/whomenu debug: log each step to chat.")
+        Chat("right-click a player's portrait or name and choose Who. /whodis opens the settings.")
+        Chat("/whodis check: show the search for your target. /whodis test: queue it as a whisper would.")
+        Chat("/whodis debug: log each step to chat.")
     end
 end

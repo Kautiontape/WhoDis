@@ -1,5 +1,5 @@
--- Stubbed WoW API tests for WhoMenu.lua under lua5.1:
---   lua5.1 tests/harness.lua WhoMenu.lua
+-- Stubbed WoW API tests for WhoDis.lua under lua5.1:
+--   lua5.1 tests/harness.lua WhoDis.lua
 -- The name helpers are copied from Blizzard's 1.60.1.71091 source
 -- (Blizzard_FrameXMLUtil/Camelot/NameUtil.lua). The link separator is "-",
 -- as other Forever addons report it.
@@ -130,7 +130,7 @@ function print(...) printed[#printed + 1] = table.concat({ ... }, " ") end
 local menus = {}
 Menu = { ModifyMenu = function(tag, fn) assert(not menus[tag], "registered twice: " .. tag); menus[tag] = fn end }
 
-assert(loadfile(path))("WhoMenu")
+assert(loadfile(path))("WhoDis")
 local auto, keys = frames[1], frames[2]
 local loaded = #frames
 
@@ -201,7 +201,7 @@ Eq(wrapped, "x-Anna-Vale", "goes through a later wrapper")
 C_FriendList.SendWho = orig
 
 -- Slash command
-local slash = SlashCmdList.WHOMENU
+local slash = SlashCmdList.WHODIS
 local function Said(pattern)
     for _, line in ipairs(printed) do if line:find(pattern) then return true end end
     return false
@@ -210,7 +210,7 @@ printed = {}; slash("check"); Eq(Said("x%-Anna%-Vale"), true, "check shows the t
 Eq(#frames, loaded, "no debug frame until debug is on")
 units.target = nil
 printed = {}; slash("check"); Eq(Said("x%-Dana%-Reed"), true, "check falls back to you")
-printed = {}; slash("help"); Eq(Said("/whomenu debug"), true, "help")
+printed = {}; slash("help"); Eq(Said("/whodis debug"), true, "help")
 
 -- Debug: logs both paths, survives secrets, and turns off again.
 SetItemRef("player:Anna Vale:1:GUILD", "", "LeftButton"); Eq(Said("clicked"), false, "silent while off")
@@ -318,7 +318,7 @@ Key(); Sent("x-Spam-BotC", "the oldest of a burst are dropped")
 Answer()
 
 -- Each kind of automatic search has its own setting.
-local function Set(key, value) WhoMenuDB = WhoMenuDB or {}; WhoMenuDB[key] = value end
+local function Set(key, value) WhoDisDB = WhoDisDB or {}; WhoDisDB[key] = value end
 clock = 2830; Key(); Sent(nil, "the rest of the burst got too old")
 Set("whisper", false)
 Whisper("Kit Lowe"); Key(); Sent(nil, "whispers off")
@@ -338,7 +338,7 @@ Set("menu", false); Hidden("FRIEND", { name = "Anna Vale" }, "menu entry off")
 Set("menu", nil); Sends("FRIEND", { name = "Anna Vale" }, "x-Anna-Vale", "menu entry back on")
 sent = {}
 
--- /whomenu test queues the target, or you, even when a whisper wouldn't.
+-- /whodis test queues the target, or you, even when a whisper wouldn't.
 clock = 2850; units.target = { "Anna", "Vale" }
 printed = {}; slash("test"); Eq(Said("queued x%-Anna%-Vale"), true, "test says what it queued")
 Sent(nil, "test sends nothing by itself"); Key(); Sent("x-Anna-Vale", "test goes out on a key press")
@@ -356,7 +356,7 @@ auto.onEvent(auto, "PLAYER_LOGIN"); auto.onEvent(auto, "PLAYER_LOGIN")
 Eq(chatHooks, 2, "each chat window is hooked once")
 local function Line(name, rest) return ("|Hplayer:%s|h[%s]|h: %s"):format(name, name, rest) end
 local function Search(filter) C_FriendList.SendWho(filter, 2); sent = {} end
-local function Popup() return named.WhoMenuPopup end
+local function Popup() return named.WhoDisPopup end
 local function Rows() return Popup().text:GetText() end
 local ANNA = Line("Anna Vale", "Level 20 Human Warrior <Dawn Guard> - Elwynn Forest")
 local BEA = Line("Bea Marsh", "Level 31 Dwarf Priest - Loch Modan")
@@ -407,7 +407,7 @@ Popup().dropAt = { "BOTTOMLEFT", nil, "BOTTOMLEFT", 300, 400 }
 Popup().scripts.OnDragStart(Popup(), "LeftButton"); Eq(Popup().moving, true, "a drag moves it")
 clock = 3700; Popup().scripts.OnUpdate(Popup(), 0.1); Eq(Popup():IsShown(), true, "no timeout in the middle of a drag")
 Popup().scripts.OnDragStop(Popup())
-Eq(table.concat(WhoMenuDB.point, ","), "BOTTOMLEFT,BOTTOMLEFT,300,400", "the place is saved")
+Eq(table.concat(WhoDisDB.point, ","), "BOTTOMLEFT,BOTTOMLEFT,300,400", "the place is saved")
 Popup().scripts.OnClick(Popup(), "LeftButton"); Eq(Popup():IsShown(), true, "the release of a drag doesn't close it")
 clock = 3701; Popup().scripts.OnClick(Popup(), "LeftButton"); Eq(Popup():IsShown(), false, "a later click does")
 
@@ -437,24 +437,24 @@ Eq(Popup():IsShown(), false, "no window while it's off")
 Set("popup", nil)
 
 -- The settings window.
-local function Settings() return named.WhoMenuSettings end
-slash(""); Eq(Settings() and Settings():IsShown(), true, "/whomenu opens the settings")
+local function Settings() return named.WhoDisSettings end
+slash(""); Eq(Settings() and Settings():IsShown(), true, "/whodis opens the settings")
 for _, key in ipairs({ "menu", "whisper", "invite", "request", "popup" }) do
     Eq(Settings().checks[key].checked, true, key .. " starts checked")
 end
 Eq(Settings().seconds:GetText(), "10", "the timeout box shows the default")
 local function Tick(key, on) local box = Settings().checks[key]; box.checked = on; box.scripts.OnClick(box) end
-Tick("whisper", false); Eq(WhoMenuDB.whisper, false, "unchecking saves")
+Tick("whisper", false); Eq(WhoDisDB.whisper, false, "unchecking saves")
 clock = 4100; Whisper("Pru Dale"); Key(); Sent(nil, "and takes effect")
-Tick("whisper", true); Eq(WhoMenuDB.whisper, true, "checking saves")
+Tick("whisper", true); Eq(WhoDisDB.whisper, true, "checking saves")
 Tick("menu", false); Hidden("FRIEND", { name = "Anna Vale" }, "menu unchecked"); Tick("menu", true)
 local box = Settings().seconds
-box:SetText("25"); box.scripts.OnEnterPressed(box); Eq(WhoMenuDB.timeout, 25, "the timeout is saved")
-box:SetText("999"); box.scripts.OnEditFocusLost(box); Eq(WhoMenuDB.timeout, 600, "capped")
+box:SetText("25"); box.scripts.OnEnterPressed(box); Eq(WhoDisDB.timeout, 25, "the timeout is saved")
+box:SetText("999"); box.scripts.OnEditFocusLost(box); Eq(WhoDisDB.timeout, 600, "capped")
 Eq(box:GetText(), "600", "and the box shows the cap")
-box:SetText(""); box.scripts.OnEditFocusLost(box); Eq(WhoMenuDB.timeout, 10, "empty goes back to the default")
+box:SetText(""); box.scripts.OnEditFocusLost(box); Eq(WhoDisDB.timeout, 10, "empty goes back to the default")
 box:SetText("77"); box.scripts.OnEscapePressed(box); Eq(box:GetText(), "10", "Escape puts the saved value back")
-box:SetText("0"); box.scripts.OnEnterPressed(box); Eq(WhoMenuDB.timeout, 0, "zero is allowed")
+box:SetText("0"); box.scripts.OnEnterPressed(box); Eq(WhoDisDB.timeout, 0, "zero is allowed")
 Set("timeout", nil)
 
 Settings().show.scripts.OnClick(Settings().show)
@@ -464,10 +464,10 @@ clock = 9000; Popup().scripts.OnUpdate(Popup(), 0.1); Eq(Popup():IsShown(), true
 Eq(Popup().points[1][2], nil, "it's where it was dropped, measured from the screen")
 Eq(Popup().points[1][4], 300, "at the saved offset")
 Settings().reset.scripts.OnClick(Settings().reset)
-Eq(WhoMenuDB.point, nil, "Reset forgets the place")
+Eq(WhoDisDB.point, nil, "Reset forgets the place")
 Eq(Popup().points[1][1], "TOP", "and puts it back"); Eq(#Popup().points, 1, "with one anchor")
 Tick("popup", false); Eq(Popup():IsShown(), false, "unchecking the window closes it"); Tick("popup", true)
-Tick("whisper", false); slash(""); Eq(Settings():IsShown(), false, "/whomenu again closes the settings")
+Tick("whisper", false); slash(""); Eq(Settings():IsShown(), false, "/whodis again closes the settings")
 slash(""); Eq(Settings().checks.whisper.checked, false, "reopened, it shows what was saved")
 Eq(Settings().checks.invite.checked, true, "and the rest as they were")
 Set("whisper", nil); slash("")
@@ -477,7 +477,7 @@ Set("point", { "TOPRIGHT", "TOPRIGHT", -50, -60 })
 
 -- Loaded in combat: no key frame until the game lets it pass keys on.
 menus, frames, worldClicks, inCombat = {}, {}, {}, true
-assert(loadfile(path))("WhoMenu")
+assert(loadfile(path))("WhoDis")
 Eq(#frames, 1, "in combat: no key frame yet")
 Eq(#worldClicks, 0, "in combat: no world hook yet")
 Eq(frames[1].events.PLAYER_REGEN_ENABLED, true, "waits for combat to end")
@@ -493,13 +493,13 @@ named = {}; ChatFrame1, ChatFrame2 = ChatWindow(), ChatWindow()
 frames[1].onEvent(frames[1], "PLAYER_LOGIN"); ChatFrame2:AddMessage(ANNA)
 Eq(table.concat(Popup().points[1], ",", 3, 5), "TOPRIGHT,-50,-60", "a new session opens it at the saved place")
 Eq(Popup().points[1][2], nil, "measured from the screen")
-WhoMenuDB = nil
+WhoDisDB = nil
 
 -- The game refuses to let the frame pass keys on: it must not take any.
 menus, frames, worldClicks = {}, {}, {}
 local realCreate = CreateFrame
 CreateFrame = function() local fr = realCreate(); fr.SetPropagateKeyboardInput = function() end; return fr end
-assert(loadfile(path))("WhoMenu")
+assert(loadfile(path))("WhoDis")
 Eq(frames[2].scripts.OnKeyDown, nil, "no key script on a frame that would swallow keys")
 Eq(frames[2].keyboard, nil, "and no keyboard")
 Eq(#worldClicks, 1, "world clicks still work")
