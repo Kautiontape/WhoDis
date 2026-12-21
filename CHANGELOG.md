@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.1.2
+
+- No longer looks up a player who is on your friends list, or a character of a Battle.net friend, when they whisper you, invite you or ask to join your group. A `/who` you run yourself still shows in the window.
+- No longer looks up a whisper from a player you whispered first.
+
 ## v1.1.1
 
 - Renamed from Who Menu to WHO DIS?!. The folder is now `WhoDis` and the command is `/whodis`. If you installed 1.1, delete the old `WhoMenu` folder. Settings start fresh.

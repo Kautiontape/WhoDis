@@ -33,6 +33,21 @@ C_FriendList = {
     end,
     GetNumWhoResults = function() return 1, 1 end,
 }
+-- The friends list: friends by GUID and by listed name, and the characters of
+-- Battle.net friends by GUID.
+local friendGuids, friendNames, bnetGuids = {}, {}, {}
+function C_FriendList.IsFriend(guid)
+    assert(type(guid) == "string" and guid ~= "", "IsFriend got no GUID")
+    return friendGuids[guid] == true
+end
+function C_FriendList.GetNumFriends() return #friendNames end
+function C_FriendList.GetFriendInfoByIndex(i) return friendNames[i] and { name = friendNames[i] } end
+C_BattleNet = {
+    GetGameAccountInfoByGUID = function(guid)
+        assert(type(guid) == "string" and guid ~= "", "GetGameAccountInfoByGUID got no GUID")
+        return bnetGuids[guid] and { characterName = "x" } or nil
+    end,
+}
 local units = { target = { "Anna", "Vale" }, player = { "Dana", "Reed" } }
 function UnitIsPlayer(u)
     assert(u ~= SECRET, "a secret reached UnitIsPlayer")
@@ -118,9 +133,9 @@ CHAT_FRAMES = { "ChatFrame1", "ChatFrame2" }
 WHO_NUM_RESULTS = "%d |4player:players; total"
 local worldClicks = {}
 WorldFrame = { HookScript = function(_, name, fn) assert(name == "OnMouseDown"); worldClicks[#worldClicks + 1] = fn end }
-local pendingInvite, inviteNames = nil, {}
+local pendingInvite, inviteNames, inviteGuids = nil, {}, {}
 function GetNextPendingInviteConfirmation() return pendingInvite end
-function GetInviteConfirmationInfo(invite) return 1, inviteNames[invite] end
+function GetInviteConfirmationInfo(invite) return 1, inviteNames[invite], inviteGuids[invite] end
 local tagCallback
 EventRegistry = { RegisterCallback = function(_, _, fn) tagCallback = fn end }
 SlashCmdList = {}
@@ -240,13 +255,17 @@ slash("debug")
 Eq(keys.propagates, true, "the key frame passes keys on")
 Eq(keys.keyboard, true, "and takes them")
 Eq(#worldClicks, 1, "one hook on world clicks")
-for _, event in ipairs({ "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_INVITE_CONFIRMATION", "WHO_LIST_UPDATE" }) do
+for _, event in ipairs({ "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "PARTY_INVITE_REQUEST",
+        "GROUP_INVITE_CONFIRMATION", "WHO_LIST_UPDATE" }) do
     Eq(auto.events[event], true, "listens for " .. event)
 end
 local function Key() keys.scripts.OnKeyDown(keys, "W") end
 local function Click() worldClicks[1](WorldFrame, "RightButton") end
-local function Whisper(sender, flag) auto.onEvent(auto, "CHAT_MSG_WHISPER", "hi", sender, "", "", "", flag or "") end
-local function Invite(name) auto.onEvent(auto, "PARTY_INVITE_REQUEST", name, false, false, true) end
+-- The sender's GUID is a whisper's 12th value and an invite's 8th.
+local function Whisper(sender, flag, guid)
+    auto.onEvent(auto, "CHAT_MSG_WHISPER", "hi", sender, "", "", "", flag or "", 0, 0, "", 0, 1, guid)
+end
+local function Invite(name, guid) auto.onEvent(auto, "PARTY_INVITE_REQUEST", name, false, false, true, true, false, false, guid) end
 local function Answer() auto.onEvent(auto, "WHO_LIST_UPDATE") end
 local function Sent(want, what)
     Eq(#sent, want and 1 or 0, what .. " (searches)")
@@ -311,6 +330,47 @@ Whisper("Jon Pike", SECRET); Key(); Sent("x-Jon-Pike", "a hidden flag doesn't st
 Answer()
 Invite(SECRET); Invite(nil); Key(); Sent(nil, "an invite with no readable name")
 
+-- Not looked up either: someone on your friends list.
+clock = 2610; friendGuids["Player-1-0A"] = true
+Whisper("Ria Lund", nil, "Player-1-0A"); Key(); Sent(nil, "a whisper from a friend")
+Invite("Ria Lund", "Player-1-0A"); Key(); Sent(nil, "an invite from a friend")
+auto.onEvent(auto, "PARTY_INVITE_REQUEST", "Ria Lund", false, false, true, true, false, "Player-1-0A")
+Key(); Sent(nil, "an invite that carries the GUID one place earlier")
+pendingInvite, inviteNames.ghi, inviteGuids.ghi = "ghi", "Ria Lund", "Player-1-0A"
+auto.onEvent(auto, "GROUP_INVITE_CONFIRMATION"); Key(); Sent(nil, "a request to join from a friend")
+pendingInvite = nil
+bnetGuids["Player-1-0B"] = true
+Whisper("Sol Bright", nil, "Player-1-0B"); Key(); Sent(nil, "a character of a Battle.net friend")
+friendNames = { "Old Pal", "Tam Oake-CamWoWUS1Realm2PvP" }
+Whisper("Tam Oake"); Key(); Sent(nil, "a friend found by name, with no GUID")
+Whisper("Tam Oake", nil, SECRET); Invite("Tam Oake", SECRET); Key(); Sent(nil, "or with a hidden GUID")
+slash("debug"); printed = {}; Whisper("Tam Oake")
+Eq(Said("skipped x%-Tam%-Oake %(whisper%)"), true, "debug says why nothing was queued")
+slash("debug")
+Whisper("Uma Reel", nil, SECRET); Key(); Sent("x-Uma-Reel", "a hidden GUID doesn't stop a stranger's lookup")
+Answer()
+clock = 2620; friendGuids["Player-1-0A"] = nil
+Whisper("Ria Lund", nil, "Player-1-0A"); Key(); Sent("x-Ria-Lund", "no longer a friend: looked up on the next whisper")
+Answer()
+clock = 2630; friendNames = {}
+Whisper("Tam Oake", nil, "Player-1-0C"); Key(); Sent("x-Tam-Oake", "a stranger with a GUID is looked up")
+Answer()
+
+-- Nor a reply from someone you whispered first. Their invite still is.
+local function WhisperTo(name) auto.onEvent(auto, "CHAT_MSG_WHISPER_INFORM", "hi", name, "", "", "", "", 0, 0, "", 0, 2, "Player-1-0D") end
+clock = 2640
+WhisperTo("Wyn Ash"); Key(); Sent(nil, "your own whisper sends nothing")
+Whisper("Wyn Ash"); Key(); Sent(nil, "a reply to your whisper")
+Whisper("Wyn Ash-CamWoWUS1Realm2PvP"); Key(); Sent(nil, "a later reply, with a realm")
+slash("debug"); printed = {}; Whisper("Wyn Ash")
+Eq(Said("skipped x%-Wyn%-Ash %(whisper%): you whispered them first"), true, "debug says it was a reply")
+slash("debug")
+WhisperTo(SECRET); WhisperTo(nil)
+Whisper("Xan Moor"); Key(); Sent("x-Xan-Moor", "a whisper to a hidden name stops nobody's lookup")
+Answer(); WhisperTo("Xan Moor")
+clock = 2650; Invite("Wyn Ash"); Key(); Sent("x-Wyn-Ash", "an invite from someone you whispered is looked up")
+Answer()
+
 -- A burst keeps the newest few.
 clock = 2700
 for i = 1, 7 do Whisper("Spam Bot" .. string.char(64 + i)) end
@@ -345,6 +405,9 @@ Sent(nil, "test sends nothing by itself"); Key(); Sent("x-Anna-Vale", "test goes
 Answer(); units.target = nil
 clock = 2860; slash("test"); Key(); Sent("x-Dana-Reed", "test falls back to you")
 Answer()
+clock = 2870; units.target, friendNames = { "Anna", "Vale" }, { "Anna Vale" }
+slash("test"); Key(); Sent("x-Anna-Vale", "test queues a friend too")
+Answer(); units.target = nil
 
 -- Debug names what was queued.
 slash("debug"); printed = {}; clock = 2900; Whisper("Lia Voss")
@@ -430,6 +493,12 @@ clock = 3910; Whisper("Oto Kerr"); Key(); Sent("x-Oto-Kerr", "another queued sea
 ChatFrame1:AddMessage("0 |4player:players; total")
 clock = 3916; Key(); Sent(nil, "answered by a count of zero")
 Popup().scripts.OnClick(Popup(), "LeftButton")
+
+-- A friend you search for yourself still gets a menu entry and the window.
+Sends("FRIEND", { name = "Anna Vale" }, "x-Anna-Vale", "Who on a friend's menu")
+clock = 3950; Search("x-Anna-Vale"); ChatFrame1:AddMessage(ANNA)
+Eq(Popup():IsShown(), true, "your own search for a friend shows the window")
+Popup().scripts.OnClick(Popup(), "LeftButton"); friendNames = {}
 
 -- The window can be turned off.
 Set("popup", false); clock = 4000; Search("x-Anna-Vale"); ChatFrame1:AddMessage(ANNA)

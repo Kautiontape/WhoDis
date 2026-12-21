@@ -1,10 +1,11 @@
 -- WHO DIS?! (a /who assistant)
 --
 -- It looks up the sender of a first whisper, a group invite or a request to
--- join your group, and copies the answer to any /who from chat into a small
--- window. It also adds a "Who" entry to the right-click menu of a player's
--- portrait or name, in chat and in the roster lists. Every search is the same
--- exact-name /who the game sends when you shift-click a name.
+-- join your group, unless they're on your friends list or the whisper answers
+-- one of yours, and copies the answer to any /who from chat into a small window. It also adds a "Who" entry to the
+-- right-click menu of a player's portrait or name, in chat and in the roster
+-- lists. Every search is the same exact-name /who the game sends when you
+-- shift-click a name.
 --
 -- Menu entries are added with Blizzard's Menu.ModifyMenu, so no menu is
 -- replaced. A search is only ever sent from a click or a key press: the game
@@ -229,6 +230,7 @@ local MAX_QUEUE = 5    -- a burst of whispers from strangers keeps only the newe
 
 local queue = {}       -- { filter, at, tries, sent }, oldest first
 local asked = {}       -- filter -> GetTime() of its last automatic search
+local written = {}     -- filter -> true once you've whispered that player this session
 
 local function Enqueue(filter, why)
     queue[#queue + 1] = { filter = filter, at = GetTime(), tries = 0 }
@@ -236,13 +238,42 @@ local function Enqueue(filter, why)
     if debugOn then Chat(("queued %s (%s): it goes out on your next key press or click"):format(Show(filter), why)) end
 end
 
+-- Someone on your friends list needs no lookup: a friend, or a character of a
+-- Battle.net friend. Found by the GUID the event gave, when it's readable, and
+-- by name in the friends list either way.
+local function Plain(v)
+    if not issecretvalue(v) then return v end
+end
+
+local function IsFriend(filter, guid)
+    if Plain(guid) and type(guid) == "string" and guid ~= "" then
+        if Plain(C_FriendList.IsFriend(guid)) or Plain(C_BattleNet.GetGameAccountInfoByGUID(guid)) then
+            return true
+        end
+    end
+    for i = 1, C_FriendList.GetNumFriends() or 0 do
+        local info = C_FriendList.GetFriendInfoByIndex(i)
+        if info and ExactFilter(info.name) == filter then return true end
+    end
+    return false
+end
+
 -- `key`: the setting that turns this kind of search on. `again`: look the
 -- player up even when it was done earlier this session, unless that was in the
 -- last RECENT seconds.
-local function Queue(name, key, why, again)
+local function Queue(name, guid, key, why, again)
     if not Opt(key) then return end
     local filter = ExactFilter(name)
     if not filter or filter == ExactFilter(UnitNameUnmodified("player")) then return end
+    if IsFriend(filter, guid) then
+        if debugOn then Chat(("skipped %s (%s): on your friends list"):format(Show(filter), why)) end
+        return
+    end
+    -- A whisper from someone you wrote to first is a reply, not a stranger.
+    if key == "whisper" and written[filter] then
+        if debugOn then Chat(("skipped %s (%s): you whispered them first"):format(Show(filter), why)) end
+        return
+    end
     local now, before = GetTime(), asked[filter]
     if before and not (again and now - before >= RECENT) then return end
     asked[filter] = now
@@ -331,14 +362,21 @@ local function OnEvent(self, event, ...)
     if event == "CHAT_MSG_WHISPER" then
         local _, sender, _, _, _, flag = ...
         if not issecretvalue(flag) and (flag == "GM" or flag == "DEV") then return end
-        Queue(sender, "whisper", "whisper")
+        Queue(sender, (select(12, ...)), "whisper", "whisper")
+    elseif event == "CHAT_MSG_WHISPER_INFORM" then
+        local _, target = ...
+        local filter = ExactFilter(target)
+        if filter then written[filter] = true end
     elseif event == "PARTY_INVITE_REQUEST" then
-        Queue((...), "invite", "group invite", true)
+        -- The inviter's GUID is the 8th value, or the 7th without isCrossShard.
+        local guid = select(8, ...)
+        if type(guid) ~= "string" then guid = select(7, ...) end
+        Queue((...), guid, "invite", "group invite", true)
     elseif event == "GROUP_INVITE_CONFIRMATION" then
         local invite = GetNextPendingInviteConfirmation()
         if invite then
-            local _, name = GetInviteConfirmationInfo(invite)
-            Queue(name, "request", "request to join", true)
+            local _, name, guid = GetInviteConfirmationInfo(invite)
+            Queue(name, guid, "request", "request to join", true)
         end
     elseif event == "CHAT_MSG_SYSTEM" then
         OnChatLine((...))
@@ -354,8 +392,8 @@ end
 
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", OnEvent)
-for _, event in ipairs({ "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_INVITE_CONFIRMATION",
-        "CHAT_MSG_SYSTEM", "WHO_LIST_UPDATE", "PLAYER_LOGIN" }) do
+for _, event in ipairs({ "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "PARTY_INVITE_REQUEST",
+        "GROUP_INVITE_CONFIRMATION", "CHAT_MSG_SYSTEM", "WHO_LIST_UPDATE", "PLAYER_LOGIN" }) do
     events:RegisterEvent(event)
 end
 

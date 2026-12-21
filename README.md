@@ -7,6 +7,7 @@ WHO DIS?! is a World of Warcraft Forever addon that runs `/who` for you when som
 ## Features
 
 * Looks a player up the first time they whisper you, when they invite you to a group, and when they ask to join your group.
+* Skips anyone on your friends list, Battle.net friends included, and anyone answering a whisper you sent them.
 * Shows the answer to every `/who` in a small window. It's the same line the game prints in chat, with level, race, class, guild and zone. A `/who` you type and a shift-click on a name show up there as well.
 * Click the window anywhere to close it, or let it close by itself after 10 seconds. Drag it to move it.
 * Adds **Who** to the right-click menu of a player's portrait, a name in chat, and the friends, guild and group lists.
@@ -59,6 +60,14 @@ The server refuses a `/who` that comes too soon after the last one, so lookups g
 **Someone whispered me again and nothing happened.**
 
 WHO DIS?! looks a player up on their first whisper since you logged in or reloaded. An invite looks them up again, unless that already happened in the last five minutes. It never looks up your own whispers or a GM's.
+
+**I whispered someone, they answered, and nothing was looked up.**
+
+Once you've whispered a player, their whispers aren't looked up until you log out or reload. An invite from them still is.
+
+**A friend whispered me and nothing was looked up.**
+
+WHO DIS?! doesn't look up players on your friends list, or the characters of your Battle.net friends. You can still look a friend up yourself with `/who` or the Who entry on their menu, and the answer shows in the window as usual.
 
 **What does "0 players total" mean?**
 
